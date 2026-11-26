@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2f4b9b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Разговоры">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<title>Разговоры</title>
+<style>
+:root{--bg:#eceee9;--card:#fbfbf8;--ink:#1d2320;--mut:#66706a;--line:#d3d7d0;--acc:#2f4b9b;--acc-ink:#fff;--warn:#a8321f;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171b19;--card:#212724;--ink:#e8ece9;--mut:#98a39c;--line:#333b37;--acc:#8fa8ee;--acc-ink:#101522;--warn:#ef8b79}}
+:root[data-theme="dark"]{--bg:#171b19;--card:#212724;--ink:#e8ece9;--mut:#98a39c;--line:#333b37;--acc:#8fa8ee;--acc-ink:#101522;--warn:#ef8b79}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px 16px 96px}
+h1{font-size:26px;margin:8px 0 14px;font-weight:700;letter-spacing:-.01em}
+h2{font-size:13px;margin:18px 0 6px;font-weight:700;color:var(--mut)}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:10px 14px}
+button.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:500}
+button.del{color:var(--warn)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input,textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+textarea{resize:vertical;min-height:84px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>*{flex:1}
+.item{display:block;width:100%;text-align:left;margin:0 0 8px;padding:12px 14px}
+.item b{display:block}
+.item small{color:var(--mut)}
+.fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));box-shadow:0 2px 10px rgba(0,0,0,.25);padding:14px 18px;border-radius:14px}
+.bar{position:sticky;bottom:0;display:flex;gap:8px;padding:10px 0;background:var(--bg)}
+.bar button{flex:1}
+.rec{background:var(--warn);color:#fff;border-color:var(--warn)}
+.hint{color:var(--mut);font-size:14px;margin:6px 0}
+.empty{color:var(--mut);padding:24px 4px}
+.aud{display:flex;gap:8px;align-items:center;margin:0 0 8px}.aud audio{flex:1;min-width:0;height:40px}.aud small{color:var(--mut);white-space:nowrap}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<section id="list">
+  <h1>Разговоры</h1>
+  <input id="q" type="search" placeholder="Поиск по людям, темам и тексту">
+  <div id="items" style="margin-top:12px"></div>
+  <button class="pri fab" id="new">Новая запись</button>
+</section>
+
+<section id="edit" hidden>
+  <h1 id="etitle">Запись</h1>
+  <div class="row">
+    <div><h2>С кем</h2><input id="who" placeholder="Например, Максим"></div>
+    <div><h2>Когда</h2><input id="when" type="datetime-local"></div>
+  </div>
+  <h2>Тема</h2><input id="topic" placeholder="О чём был разговор">
+  <h2>Заметки по ходу разговора</h2>
+  <textarea id="raw" rows="7" placeholder="Пишите или диктуйте как есть. Потом нажмите «Разобрать»"></textarea>
+  <div class="row" style="margin-top:8px">
+    <button id="mic">Диктовать</button>
+    <button class="pri" id="parse">Разобрать по полям</button>
+  </div>
+  <p class="hint" id="micnote" hidden></p>
+  <h2>Аудиозапись разговора</h2>
+  <button id="arec" style="width:100%">Записать звук</button>
+  <p class="hint" id="anote">Диктовку и запись звука включайте по очереди. Звук хранится только в этом браузере.</p>
+  <div id="auds"></div>
+  <h2>Итог одной фразой</h2><input id="summary" placeholder="К чему пришли">
+  <h2>Договорённости</h2><textarea id="agree" placeholder="Что решили, по одному пункту в строке"></textarea>
+  <h2>Задачи (кто, что, срок)</h2><textarea id="tasks" placeholder="Я: отправить смету до пятницы"></textarea>
+  <h2>Открытые вопросы</h2><textarea id="qs" placeholder="Что осталось невыясненным"></textarea>
+  <h2>Факты и детали</h2><textarea id="facts" placeholder="Цифры, даты, названия"></textarea>
+  <div class="bar">
+    <button class="pri" id="save">Сохранить</button>
+    <button id="copy">Копировать</button>
+    <button id="back">Назад</button>
+  </div>
+  <button class="del" id="delete">Удалить запись</button>
+</section>
+</main>
+
+<script>
+(function(){
+var KEY="razgovory_v1", items=[], cur=null, rec=null, recOn=false;
+function $(i){return document.getElementById(i)}
+function load(){try{items=JSON.parse(localStorage.getItem(KEY)||"[]")}catch(e){items=[]}}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(items))}catch(e){}}
+function nowLocal(){var d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)}
+function fmt(s){try{return new Date(s).toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})}catch(e){return s}}
+var F=["who","when","topic","raw","summary","agree","tasks","qs","facts"];
+
+function renderList(){
+  var q=$("q").value.trim().toLowerCase(), box=$("items");
+  var rows=items.filter(function(x){return !q||JSON.stringify(x).toLowerCase().indexOf(q)>-1})
+    .sort(function(a,b){return (b.when||"")<(a.when||"")?-1:1});
+  box.innerHTML="";
+  if(!rows.length){box.innerHTML='<div class="empty">'+(items.length?"Ничего не найдено.":"Записей пока нет. Нажмите «Новая запись» перед разговором или сразу после него.")+"</div>";return}
+  rows.forEach(function(x){
+    var b=document.createElement("button");b.className="item";
+    var n=(x.tasks||"").split("\n").filter(Boolean).length;
+    var t=document.createElement("b");t.textContent=(x.who||"Без имени")+(x.topic?": "+x.topic:"");
+    var s=document.createElement("small");s.textContent=fmt(x.when)+(n?", задач: "+n:"")+(x.summary?". "+x.summary:"");
+    b.appendChild(t);b.appendChild(s);
+    b.onclick=function(){open(x.id)};box.appendChild(b);
+  });
+}
+function show(v){$("list").hidden=v!=="list";$("edit").hidden=v!=="edit";window.scrollTo(0,0);if(v==="list")renderList()}
+function open(id){
+  stopRec();
+  cur=items.filter(function(x){return x.id===id})[0]||{id:"r"+Date.now(),when:nowLocal(),isNew:true};
+  F.forEach(function(k){$(k).value=cur[k]||""});
+  $("delete").hidden=!!cur.isNew;
+  $("anote").textContent="Диктовку и запись звука включайте по очереди. Звук хранится только в этом браузере.";
+  renderAud();
+  $("etitle").textContent=cur.isNew?"Новая запись":"Запись";
+  show("edit");
+}
+function collect(){var o={id:cur.id};F.forEach(function(k){o[k]=$(k).value.trim()});return o}
+function save(){
+  var o=collect(), i=items.map(function(x){return x.id}).indexOf(o.id);
+  if(i>-1)items[i]=o;else items.push(o);
+  cur=o;persist();$("delete").hidden=false;
+}
+function addLines(id,lines){
+  if(!lines.length)return;
+  var have=$(id).value.split("\n").map(function(s){return s.trim()});
+  var add=lines.filter(function(l){return have.indexOf(l)<0});
+  if(!add.length)return;
+  $(id).value=($(id).value.trim()?$(id).value.trim()+"\n":"")+add.join("\n");
+}
+function parse(){
+  var text=$("raw").value;
+  var parts=text.split(/\n+|(?<=[.!?])\s+/).map(function(s){return s.trim()}).filter(Boolean);
+  var a=[],t=[],q=[],f=[];
+  parts.forEach(function(s){
+    if(/\?$/.test(s))q.push(s);
+    else if(/договор|решили|согласов|зафиксир|подтверд|одобр/i.test(s))a.push(s);
+    else if(/нужно|надо|должен|должна|сделать|подготов|отправ|позвон|заказ|привез|привоз|выйти|закупи|до \d|завтра|понедельник|вторник|среду|четверг|пятниц|суббот|на неделе/i.test(s))t.push(s);
+    else if(/\d/.test(s))f.push(s);
+  });
+  addLines("agree",a);addLines("tasks",t);addLines("qs",q);addLines("facts",f);
+  var n=a.length+t.length+q.length+f.length;
+  $("micnote").hidden=false;
+  $("micnote").textContent=n?"Разобрано фраз: "+n+". Проверьте поля и поправьте вручную.":"Не нашёл, что вынести. Допишите заметки или заполните поля вручную.";
+}
+function asText(){
+  var o=collect(), L=[];
+  L.push((o.who||"Без имени")+(o.topic?": "+o.topic:"")+" ("+fmt(o.when)+")");
+  if(o.summary)L.push("\nИтог: "+o.summary);
+  [["Договорённости","agree"],["Задачи","tasks"],["Открытые вопросы","qs"],["Факты","facts"]].forEach(function(p){
+    if(o[p[1]])L.push("\n"+p[0]+":\n"+o[p[1]].split("\n").map(function(s){return "- "+s.replace(/^[-•]\s*/,"")}).join("\n"));
+  });
+  return L.join("\n");
+}
+function copy(){
+  var txt=asText();
+  function fallback(){var ta=document.createElement("textarea");ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand("copy")}catch(e){}document.body.removeChild(ta)}
+  try{navigator.clipboard.writeText(txt).catch(fallback)}catch(e){fallback()}
+  $("copy").textContent="Скопировано";setTimeout(function(){$("copy").textContent="Копировать"},1500);
+}
+function stopRec(){recOn=false;if(rec){try{rec.stop()}catch(e){}}$("mic").classList.remove("rec");$("mic").textContent="Диктовать"}
+function toggleMic(){
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){$("micnote").hidden=false;$("micnote").textContent="Диктовка в этом браузере недоступна. Используйте микрофон на клавиатуре телефона.";return}
+  if(recOn){stopRec();return}
+  rec=new SR();rec.lang="ru-RU";rec.continuous=true;rec.interimResults=false;
+  rec.onresult=function(e){
+    for(var i=e.resultIndex;i<e.results.length;i++){
+      if(e.results[i].isFinal){var v=$("raw").value;$("raw").value=(v&&!/\s$/.test(v)?v+" ":v)+e.results[i][0].transcript.trim()+". "}
+    }
+  };
+  rec.onerror=function(){$("micnote").hidden=false;$("micnote").textContent="Микрофон недоступен. Проверьте разрешение или диктуйте с клавиатуры телефона.";stopRec()};
+  rec.onend=function(){if(recOn){try{rec.start()}catch(e){stopRec()}}};
+  try{rec.start();recOn=true;$("mic").classList.add("rec");$("mic").textContent="Стоп"}catch(e){stopRec()}
+}
+var db=null,mr=null,chunks=[],aStart=0,aTimer=null;
+function idb(cb){
+  if(db)return cb(db);
+  try{var r=indexedDB.open("razgovory_audio",1);
+    r.onupgradeneeded=function(){r.result.createObjectStore("aud",{keyPath:"id"})};
+    r.onsuccess=function(){db=r.result;cb(db)};
+    r.onerror=function(){cb(null)};
+  }catch(e){cb(null)}
+}
+function audList(rid,cb){idb(function(d){
+  if(!d)return cb([]);
+  try{var out=[],c=d.transaction("aud").objectStore("aud").openCursor();
+    c.onsuccess=function(){var x=c.result;if(x){if(x.value.rid===rid)out.push(x.value);x.continue()}else cb(out.sort(function(a,b){return a.ts-b.ts}))};
+    c.onerror=function(){cb([])};
+  }catch(e){cb([])}
+})}
+function audPut(v,cb){idb(function(d){
+  if(!d)return cb(false);
+  try{var t=d.transaction("aud","readwrite");t.objectStore("aud").put(v);t.oncomplete=function(){cb(true)};t.onerror=function(){cb(false)}}catch(e){cb(false)}
+})}
+function audDel(id,cb){idb(function(d){
+  if(!d)return cb();
+  try{var t=d.transaction("aud","readwrite");t.objectStore("aud").delete(id);t.oncomplete=cb;t.onerror=cb}catch(e){cb()}
+})}
+function fmtDur(s){var m=Math.floor(s/60),x=Math.floor(s%60);return m+":"+(x<10?"0":"")+x}
+function note(t){$("anote").textContent=t}
+function renderAud(){
+  var box=$("auds"),rid=cur.id;box.innerHTML="";
+  audList(rid,function(list){
+    if(cur.id!==rid)return;
+    box.innerHTML="";
+    list.forEach(function(a,i){
+      var row=document.createElement("div");row.className="aud";
+      var au=document.createElement("audio");au.controls=true;au.preload="metadata";
+      try{au.src=URL.createObjectURL(a.blob)}catch(e){}
+      var s=document.createElement("small");s.textContent=fmtDur(a.dur||0);
+      var d=document.createElement("button");d.className="del";d.textContent="Удалить";
+      d.onclick=function(){if(window.confirm("Удалить аудиозапись?"))audDel(a.id,renderAud)};
+      row.appendChild(au);row.appendChild(s);row.appendChild(d);box.appendChild(row);
+    });
+  });
+}
+function stopA(){if(mr&&mr.state!=="inactive"){try{mr.stop()}catch(e){}}}
+function toggleA(){
+  if(mr&&mr.state==="recording"){stopA();return}
+  if(!navigator.mediaDevices||!window.MediaRecorder){note("Запись звука в этом браузере недоступна.");return}
+  if(recOn)stopRec();
+  var rid=cur.id;
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(st){
+    chunks=[];
+    var mt=["audio/webm;codecs=opus","audio/mp4","audio/webm"].filter(function(m){return MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m)})[0];
+    mr=mt?new MediaRecorder(st,{mimeType:mt}):new MediaRecorder(st);
+    mr.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data)};
+    mr.onstop=function(){
+      clearInterval(aTimer);
+      st.getTracks().forEach(function(t){t.stop()});
+      $("arec").classList.remove("rec");$("arec").textContent="Записать звук";
+      var dur=(Date.now()-aStart)/1000,blob=new Blob(chunks,{type:mr.mimeType||mt||"audio/webm"});
+      if(!blob.size)return;
+      save();
+      audPut({id:rid+":"+Date.now(),rid:rid,ts:Date.now(),dur:dur,blob:blob},function(ok){
+        note(ok?"Запись сохранена.":"Не удалось сохранить звук в браузере.");
+        if(cur&&cur.id===rid)renderAud();
+      });
+    };
+    mr.start(1000);aStart=Date.now();
+    $("arec").classList.add("rec");$("arec").textContent="Стоп, 0:00";
+    aTimer=setInterval(function(){$("arec").textContent="Стоп, "+fmtDur((Date.now()-aStart)/1000)},500);
+  }).catch(function(){note("Нет доступа к микрофону. Разрешите его в настройках браузера или откройте страницу в Safari или Chrome напрямую.")});
+}
+$("arec").onclick=toggleA;
+$("new").onclick=function(){cur=null;open("__new__")};
+$("q").oninput=renderList;
+$("save").onclick=function(){save();$("save").textContent="Сохранено";setTimeout(function(){$("save").textContent="Сохранить"},1200)};
+$("back").onclick=function(){stopRec();stopA();show("list")};
+$("parse").onclick=parse;
+$("copy").onclick=copy;
+$("mic").onclick=toggleMic;
+$("delete").onclick=function(){
+  if(!window.confirm("Удалить запись?"))return;
+  stopA();
+  audList(cur.id,function(l){l.forEach(function(a){audDel(a.id,function(){})})});
+  items=items.filter(function(x){return x.id!==cur.id});persist();show("list");
+};
+load();renderList();
+})();
+</script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}</script>
+</body>
+</html>
